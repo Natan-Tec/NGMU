@@ -1,0 +1,45 @@
+name: Gerar APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master ]
+    paths-ignore:
+      - "**.md"
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: temurin
+          cache: gradle
+
+      # Assinado com o debug.keystore do repositorio: nao precisa de segredos.
+      - name: Compilar
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleFreeDynamicDebug
+
+      # Publica em Releases para baixar direto pelo celular.
+      - name: Publicar APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp lemuroid-app/build/outputs/apk/freeDynamic/debug/*.apk NGMU.apk
+          gh release create "apk-${{ github.run_number }}" NGMU.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "NGMU teste ${{ github.run_number }}" \
+            --notes "APK de teste" \
+            --latest
